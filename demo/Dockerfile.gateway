@@ -1,0 +1,26 @@
+# Extends the risk-engine image — adds the interceptor proxy + dashboard
+ARG RISK_ENGINE_IMAGE=saig-risk-engine:latest
+FROM ${RISK_ENGINE_IMAGE}
+
+WORKDIR /app
+
+# Demo deps not already in risk-engine (most are; this is a no-op safety net)
+COPY demo/requirements.txt /tmp/demo-requirements.txt
+RUN pip install --no-cache-dir -r /tmp/demo-requirements.txt && rm /tmp/demo-requirements.txt
+
+# Copy demo/interceptor files
+COPY demo/__init__.py demo/
+COPY demo/interceptor.py demo/
+COPY demo/static/ demo/static/
+
+# Copy entrypoint
+COPY demo/entrypoint-gateway.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Interceptor proxy only (risk engine runs in separate container)
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health')" || exit 1
+
+CMD ["/entrypoint.sh"]

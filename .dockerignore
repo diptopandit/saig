@@ -1,0 +1,14 @@
+__pycache__
+*.pyc
+*.pyo
+.git
+.pytest_cache
+*.egg-info
+.venv
+venv
+.env
+*.md
+!README.md
+demo/__pycache__
+demo/.demo_pids
+tests/

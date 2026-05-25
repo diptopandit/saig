@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Security Gateway — Dashboard</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#1e293b;--muted:#64748b;
+  --primary:#4f46e5;--green:#16a34a;--yellow:#ca8a04;--orange:#ea580c;--red:#dc2626}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+     background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+
+/* ---- Header ---- */
+.hdr{background:var(--card);border-bottom:1px solid var(--border);padding:12px 24px;
+     display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.hdr .left{display:flex;align-items:center;gap:12px}
+.hdr h1{font-size:16px;font-weight:700}
+.hdr .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.ok{background:var(--green)}.dot.err{background:var(--red)}.dot.warn{background:var(--yellow)}
+.health-label{font-size:11px;color:var(--muted)}
+
+/* ---- Stats bar ---- */
+.stats{display:flex;gap:16px;padding:16px 24px;flex-wrap:wrap}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 20px;
+           flex:1;min-width:160px}
+.stat-card .label{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;margin-bottom:4px}
+.stat-card .value{font-size:28px;font-weight:700}
+.stat-card .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* ---- Mode toggle ---- */
+.mode-card{display:flex;align-items:center;gap:12px}
+.mode-btn{padding:8px 20px;border:1px solid var(--border);border-radius:8px;cursor:pointer;
+          font-size:13px;font-weight:500;background:var(--card);transition:all .15s}
+.mode-btn.active{color:#fff;border-color:transparent}
+.mode-btn.block.active{background:var(--red)}.mode-btn.monitor.active{background:var(--primary)}
+
+/* ---- Controls row ---- */
+.controls{padding:0 24px 12px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.controls label{font-size:12px;color:var(--muted)}
+
+/* ---- Log table ---- */
+.log-wrap{padding:0 24px 24px}
+.log-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);
+           border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.log-table th{text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;
+              letter-spacing:.5px;color:var(--muted);background:#f8fafc;border-bottom:1px solid var(--border)}
+.log-table td{padding:10px 14px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.log-table tr:last-child td{border-bottom:none}
+.log-table tbody tr{cursor:pointer;transition:background .1s}
+.log-table tbody tr:hover{background:#f8fafc}
+.prompt-preview{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- Risk pill ---- */
+.risk-pill{display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:600}
+.risk-pill.low{background:#dcfce7;color:#166534}
+.risk-pill.medium{background:#fef9c3;color:#854d0e}
+.risk-pill.high{background:#ffedd5;color:#9a3412}
+.risk-pill.critical{background:#fee2e2;color:#991b1b}
+.risk-pill.error{background:#f1f5f9;color:#64748b}
+
+.blocked-tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:600;
+             background:#fee2e2;color:#991b1b}
+.passed-tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:600;
+            background:#dcfce7;color:#166534}
+
+/* ---- Detail panel ---- */
+.detail{display:none;background:#fafbfc;border:1px solid var(--border);border-radius:12px;
+        margin:8px 24px 16px;padding:20px;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.detail h3{font-size:13px;font-weight:600;margin-bottom:8px;color:var(--muted)}
+.detail pre{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;
+            white-space:pre-wrap;word-wrap:break-word;font-size:12px;max-height:200px;overflow-y:auto;margin-bottom:16px}
+.signal-bar-wrap{margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.signal-name{width:160px;font-size:12px;font-weight:500}
+.signal-bar{flex:1;height:14px;background:#f1f5f9;border-radius:7px;overflow:hidden;max-width:300px}
+.signal-fill{height:100%;border-radius:7px;transition:width .3s}
+.signal-score{font-size:11px;color:var(--muted);width:40px;text-align:right}
+
+/* ---- Behavior controls ---- */
+.beh-section{padding:0 24px 16px}
+.beh-toggle{font-size:12px;color:var(--primary);cursor:pointer;user-select:none;margin-bottom:8px}
+.beh-form{display:none;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;
+          gap:12px;flex-wrap:wrap}
+.beh-form.open{display:flex}
+.beh-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
+.beh-form input{width:100px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px}
+.beh-form button{padding:6px 16px;border:none;border-radius:6px;font-size:12px;cursor:pointer;font-weight:500}
+.beh-apply{background:var(--primary);color:#fff}.beh-reset{background:#f1f5f9;color:var(--text)}
+
+/* ---- Empty state ---- */
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+
+/* ---- Responsive ---- */
+@media(max-width:768px){.stats{flex-direction:column}.prompt-preview{max-width:180px}}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="left">
+    <h1>&#128737; AI Security Gateway</h1>
+  </div>
+  <div class="left" style="gap:16px">
+    <span><span class="dot" id="dot-engine"></span> <span class="health-label">Risk Engine</span></span>
+    <span><span class="dot" id="dot-llm"></span> <span class="health-label">LLM Server</span></span>
+    <span><span class="dot ok" id="dot-proxy"></span> <span class="health-label">Interceptor</span></span>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+  <div class="stat-card">
+    <div class="label">Total Requests</div>
+    <div class="value" id="st-total">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Blocked</div>
+    <div class="value" id="st-blocked" style="color:var(--red)">0</div>
+    <div class="sub" id="st-block-pct">0%</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Avg Risk Score</div>
+    <div class="value" id="st-avg">0.00</div>
+  </div>
+  <div class="stat-card mode-card">
+    <div>
+      <div class="label">Enforcement Mode</div>
+      <div style="margin-top:8px;display:flex;gap:6px">
+        <button class="mode-btn block active" onclick="setMode('block')">Block</button>
+        <button class="mode-btn monitor" onclick="setMode('monitor')">Monitor</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Behavior Override -->
+<div class="beh-section">
+  <div class="beh-toggle" onclick="toggleBeh()">&#9881; Behavior Override (for testing) &#9660;</div>
+  <div class="beh-form" id="beh-form">
+    <div><label>Current Tokens</label><input id="beh-tok" type="number" value="50"></div>
+    <div><label>Current RPM</label><input id="beh-rpm" type="number" value="5"></div>
+    <div><label>Avg Tokens</label><input id="beh-avg-tok" type="number" value="40"></div>
+    <div><label>Std Tokens</label><input id="beh-std-tok" type="number" value="10"></div>
+    <div><label>Avg RPM</label><input id="beh-avg-rpm" type="number" value="5"></div>
+    <div><label>Std RPM</label><input id="beh-std-rpm" type="number" value="2"></div>
+    <div><label>Sample Size</label><input id="beh-sample" type="number" value="20"></div>
+    <div style="display:flex;align-items:flex-end;gap:6px">
+      <button class="beh-apply" onclick="applyBeh()">Apply</button>
+      <button class="beh-reset" onclick="resetBeh()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Table -->
+<div class="log-wrap">
+  <table class="log-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Time</th>
+        <th>Prompt</th>
+        <th>Risk Score</th>
+        <th>Level</th>
+        <th>Status</th>
+        <th>Latency</th>
+      </tr>
+    </thead>
+    <tbody id="log-body">
+      <tr><td colspan="7" class="empty-state">No requests intercepted yet. Send a chat message through the proxy.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Detail panel (populated dynamically) -->
+<div class="detail" id="detail"></div>
+
+<script>
+const API = '';  // same origin
+let logs = [], selectedId = null;
+
+// ---- Polling ----
+async function poll() {
+  try {
+    const [lr, sr, hr] = await Promise.all([
+      fetch(API+'/api/logs'), fetch(API+'/api/stats'), fetch(API+'/api/health')
+    ]);
+    if (lr.ok) logs = await lr.json();
+    if (sr.ok) updateStats(await sr.json());
+    if (hr.ok) updateHealth(await hr.json());
+    renderLog();
+  } catch(e) { console.warn('poll error', e); }
+}
+
+function updateStats(s) {
+  document.getElementById('st-total').textContent = s.total_requests;
+  document.getElementById('st-blocked').textContent = s.blocked_count;
+  document.getElementById('st-avg').textContent = s.avg_risk_score.toFixed(2);
+  const pct = s.total_requests ? Math.round(s.blocked_count / s.total_requests * 100) : 0;
+  document.getElementById('st-block-pct').textContent = pct + '% of total';
+  // Sync mode buttons
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.classList.contains(s.mode));
+  });
+}
+
+function updateHealth(h) {
+  const eng = h.backends?.risk_engine?.status === 'ok';
+  const llm = h.backends?.llm?.status === 'ok';
+  document.getElementById('dot-engine').className = 'dot ' + (eng ? 'ok' : 'err');
+  document.getElementById('dot-llm').className = 'dot ' + (llm ? 'ok' : 'err');
+}
+
+// ---- Log rendering ----
+function renderLog() {
+  const tb = document.getElementById('log-body');
+  if (!logs.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="empty-state">No requests intercepted yet.</td></tr>';
+    return;
+  }
+  tb.innerHTML = logs.map(e => `
+    <tr onclick="showDetail(${e.id})" style="${selectedId===e.id?'background:#eef2ff':''}">
+      <td>${e.id}</td>
+      <td>${e.timestamp?.split('T')[1] || e.timestamp}</td>
+      <td class="prompt-preview" title="${esc(e.prompt)}">${esc(e.prompt)}</td>
+      <td><strong>${(e.risk_score||0).toFixed(2)}</strong></td>
+      <td><span class="risk-pill ${e.risk_level||'low'}">${e.risk_level||'—'}</span></td>
+      <td>${e.blocked ? '<span class="blocked-tag">BLOCKED</span>' : '<span class="passed-tag">PASSED</span>'}</td>
+      <td>${e.risk_ms ? e.risk_ms+'ms' : '—'}</td>
+    </tr>`).join('');
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ---- Detail panel ----
+function showDetail(id) {
+  const e = logs.find(x => x.id === id);
+  if (!e) return;
+  selectedId = selectedId === id ? null : id;
+  const panel = document.getElementById('detail');
+  if (selectedId === null) { panel.style.display = 'none'; renderLog(); return; }
+
+  const signals = (e.signals || []).map(s => {
+    const pct = Math.round((s.score||0)*100);
+    const color = pct < 30 ? 'var(--green)' : pct < 60 ? 'var(--yellow)' : pct < 80 ? 'var(--orange)' : 'var(--red)';
+    return `<div class="signal-bar-wrap">
+      <span class="signal-name">${esc(s.detector||s.name||'unknown')}</span>
+      <div class="signal-bar"><div class="signal-fill" style="width:${pct}%;background:${color}"></div></div>
+      <span class="signal-score">${(s.score||0).toFixed(2)}</span>
+    </div>`;
+  }).join('');
+
+  const expl = e.explanation || {};
+  const explText = expl.summary || expl.narrative || JSON.stringify(expl, null, 2);
+
+  panel.innerHTML = `
+    <h3>Prompt</h3>
+    <pre>${esc(e.prompt)}</pre>
+    <h3>LLM Response</h3>
+    <pre>${esc(e.response)}</pre>
+    <h3>Signal Scores</h3>
+    ${signals || '<p style="color:var(--muted)">No signals</p>'}
+    <h3 style="margin-top:16px">Explanation</h3>
+    <pre>${esc(explText)}</pre>
+  `;
+  panel.style.display = 'block';
+  renderLog();
+}
+
+// ---- Mode toggle ----
+async function setMode(m) {
+  await fetch(API+'/api/mode', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({mode: m})
+  });
+  poll();
+}
+
+// ---- Behavior override ----
+function toggleBeh() {
+  document.getElementById('beh-form').classList.toggle('open');
+}
+
+async function applyBeh() {
+  const v = k => parseFloat(document.getElementById(k).value) || 0;
+  await fetch(API+'/api/behavior', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      current_tokens: v('beh-tok'),
+      current_requests_per_minute: v('beh-rpm'),
+      recent_activity: {
+        avg_tokens_per_request: v('beh-avg-tok'),
+        std_tokens_per_request: v('beh-std-tok'),
+        avg_requests_per_minute: v('beh-avg-rpm'),
+        std_requests_per_minute: v('beh-std-rpm'),
+        sample_size: v('beh-sample')
+      }
+    })
+  });
+}
+
+async function resetBeh() {
+  await fetch(API+'/api/behavior', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({reset: true})
+  });
+}
+
+// ---- Start polling ----
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

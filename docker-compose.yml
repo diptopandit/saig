@@ -1,0 +1,61 @@
+# Usage:
+#   Standalone risk engine:  docker compose up risk-engine
+#   Full demo:               docker compose --profile demo up
+#
+services:
+
+  # ===== Standalone Risk Engine =====
+  risk-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: saig-risk-engine:latest
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ===== Demo: Dummy LLM + Chat UI =====
+  llm:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo/Dockerfile.llm
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ===== Demo: Gateway (extends risk-engine + interceptor proxy) =====
+  gateway:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo/Dockerfile.gateway
+      args:
+        RISK_ENGINE_IMAGE: saig-risk-engine:latest
+    depends_on:
+      risk-engine:
+        condition: service_healthy
+      llm:
+        condition: service_healthy
+    ports:
+      - "8080:8080"   # Interceptor Proxy + Dashboard
+    environment:
+      - RISK_ENGINE_URL=http://risk-engine:8000
+      - LLM_URL=http://llm:8001
+      - PROXY_HOST=0.0.0.0
+      - BLOCK_THRESHOLD=0.50
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
