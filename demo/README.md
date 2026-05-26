@@ -9,10 +9,10 @@ Browser / curl
       │
       ▼
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  Interceptor │────►│  Risk Engine  │     │   LLM Chat   │
-│  Proxy :8080 │     │    :8000      │     │   Server     │
-│              │────────────────────────►  │    :8001     │
-│  + Dashboard │     │  6 detectors  │     │  + Chat UI   │
+│  Interceptor │────►│  Risk Engine │     │   LLM Chat   │
+│  Proxy :8080 │     │    :8000     │     │   Server     │
+│              │────────────────────────► │    :8001     │
+│  + Dashboard │     │  6 detectors │     │  + Chat UI   │
 └──────────────┘     └──────────────┘     └──────────────┘
 ```
 
